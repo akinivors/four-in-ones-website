@@ -49,12 +49,20 @@ export interface Service {
   photoRequirements?: string[];
   specificQuestions?: ServiceQuestion[];
   requiredMedicalQuestions?: string[];
+  // Words/phrases that, found in an FAQ's answer, mean that FAQ is relevant
+  // to this specific service - used by the chatbot to boost an FAQ match
+  // when this service was the recently-discussed topic. Optional; only set
+  // where a generic FAQ (e.g. "What is included in your packages?" mentioning
+  // "IVF" in one clause) needs this extra nudge toward the right procedure
+  // cluster instead of scoring purely on incidental word overlap.
+  faqRelevanceKeywords?: string[];
 }
 
 // --- THE ACTUAL DATA ---
 export const servicesData: Service[] = [
   {
     slug: "rhinoplasty",
+    faqRelevanceKeywords: ["rhinoplasty", "breast", "facelift"],
     hero: {
       title: "Rhinoplasty (Nose Job)",
       subtitle: "Transform your appearance with precision nose reshaping surgery in Turkey",
@@ -143,6 +151,7 @@ export const servicesData: Service[] = [
   },
   {
     slug: "scalp-hair-transplant",
+    faqRelevanceKeywords: ["hair", "fue", "dhi"],
     hero: {
       title: "Scalp Hair Transplant (FUE & DHI)",
       subtitle: "Restore your confidence with advanced FUE hair transplantation techniques",
@@ -216,6 +225,7 @@ export const servicesData: Service[] = [
   },
   {
     slug: "sleeve-gastrectomy",
+    faqRelevanceKeywords: ["weight loss", "bariatric", "gastric", "sleeve", "bypass"],
     hero: {
       title: "Sleeve Gastrectomy",
       subtitle: "The most effective surgical solution for long-term weight loss.",
@@ -301,6 +311,7 @@ export const servicesData: Service[] = [
   },
   {
     slug: "gastric-bypass",
+    faqRelevanceKeywords: ["weight loss", "bariatric", "gastric", "sleeve", "bypass"],
     hero: {
       title: "Gastric Bypass",
       subtitle: "The gold standard in weight loss surgery for profound, lasting results.",
@@ -381,6 +392,7 @@ export const servicesData: Service[] = [
   },
   {
     slug: "gastric-balloon",
+    faqRelevanceKeywords: ["weight loss", "bariatric", "gastric", "sleeve", "bypass"],
     hero: {
       title: "Gastric Balloon",
       subtitle: "A non-surgical, temporary tool to kickstart your weight loss journey.",
@@ -553,6 +565,7 @@ export const servicesData: Service[] = [
   },
   {
     slug: "gastric-botox",
+    faqRelevanceKeywords: ["weight loss", "bariatric", "gastric", "sleeve", "bypass"],
     hero: {
       title: "Gastric Botox",
       subtitle: "A modern, non-surgical approach to aid in modest weight loss.",
@@ -614,6 +627,7 @@ export const servicesData: Service[] = [
   },
   {
     slug: "breast-augmentation",
+    faqRelevanceKeywords: ["rhinoplasty", "breast", "facelift"],
     hero: {
       title: "Breast Augmentation",
       subtitle: "Enhance your silhouette and confidence with our expert surgeons.",
@@ -684,6 +698,7 @@ export const servicesData: Service[] = [
   },
   {
     slug: "breast-lift",
+    faqRelevanceKeywords: ["rhinoplasty", "breast", "facelift"],
     hero: {
       title: "Breast Lift (Mastopexy)",
       subtitle: "Restore a youthful, elevated shape and position to your breasts.",
@@ -865,6 +880,7 @@ export const servicesData: Service[] = [
   },
   {
     slug: "tummy-tuck",
+    faqRelevanceKeywords: ["rhinoplasty", "breast", "facelift"],
     hero: {
       title: "Tummy Tuck (Abdominoplasty)",
       subtitle: "Achieve a firmer, flatter abdomen by removing excess skin and fat.",
@@ -940,6 +956,7 @@ export const servicesData: Service[] = [
   },
   {
     slug: "bbl",
+    faqRelevanceKeywords: ["rhinoplasty", "breast", "facelift"],
     hero: {
       title: "BBL (Brazilian Butt Lift)",
       subtitle: "Enhance your curves using your own natural fat for a fuller, shapelier buttocks.",
@@ -1009,6 +1026,7 @@ export const servicesData: Service[] = [
   },
   {
     slug: "vaser-liposuction",
+    faqRelevanceKeywords: ["rhinoplasty", "breast", "facelift"],
     hero: {
       title: "Vaser Liposuction",
       subtitle: "High-definition body sculpting using advanced ultrasound technology.",
@@ -1147,6 +1165,7 @@ export const servicesData: Service[] = [
   },
   {
     slug: "facelift",
+    faqRelevanceKeywords: ["rhinoplasty", "breast", "facelift"],
     hero: {
       title: "Facelift (Rhytidectomy)",
       subtitle: "A comprehensive surgical procedure to reverse the visible signs of aging in the face and neck.",
@@ -1679,6 +1698,7 @@ export const servicesData: Service[] = [
   },
   {
     slug: "cosmetic-dentistry",
+    faqRelevanceKeywords: ["dental", "veneers", "dental implants", "crowns"],
     hero: {
       title: "Cosmetic Dentistry",
       subtitle: "Transform your smile with world-class dental aesthetics.",
@@ -1796,6 +1816,7 @@ export const servicesData: Service[] = [
   },
   {
     slug: "eyebrow-transplantation",
+    faqRelevanceKeywords: ["hair", "fue", "dhi"],
     hero: {
       title: "Eyebrow Transplantation",
       subtitle: "Create perfectly shaped, natural-looking eyebrows with precision FUE & DHI techniques.",
@@ -1843,6 +1864,7 @@ export const servicesData: Service[] = [
   },
   {
     slug: "beard-transplantation",
+    faqRelevanceKeywords: ["hair", "fue", "dhi"],
     hero: {
       title: "Beard Transplantation",
       subtitle: "Achieve a full, dense, and natural-looking beard with advanced hair restoration.",
@@ -2094,6 +2116,7 @@ export const servicesData: Service[] = [
   },
   {
     slug: "ivf-treatment",
+    faqRelevanceKeywords: ["ivf", "fertility"],
     hero: {
       title: "IVF Treatment",
       subtitle: "Advanced and compassionate fertility solutions to help you build your family.",

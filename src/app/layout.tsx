@@ -3,7 +3,7 @@ import { Lora, Inter } from "next/font/google";
 import "./globals.css";
 import Header from "./components/layout/Header";
 import Footer from "./components/layout/Footer";
-import ChatbotProvider from "./components/chatbot/ModernChatbotProvider";
+import ChatbotProvider from "./components/chatbot/ChatbotProvider";
 import { OrganizationSchema } from "./components/common/StructuredData";
 
 const lora = Lora({

@@ -45,6 +45,19 @@ export const knowledgeMap: Record<string, ProcedureKnowledge> = {
     recovery: 'breast-lift-recovery',
     risks: 'breast-surgery-risks',
   },
+  // Had no entry here at all - this procedure's real content already exists
+  // (servicesData.ts's own details.tabs references these same keys for its
+  // /services page), it just was never wired into the chatbot's knowledge
+  // map. 'br_procedure_recovery' covers both process and recovery in one
+  // combined section (that's how this procedure's own content was authored,
+  // unlike the separate process/recovery split most other procedures use).
+  'breast-reduction': {
+    what: 'br_what_is',
+    process: 'br_procedure_recovery',
+    candidates: 'br_candidates',
+    recovery: 'br_procedure_recovery',
+    risks: 'breast-surgery-risks',
+  },
   'tummy-tuck': {
     what: 'tummy-tuck-what',
     process: 'tummy-tuck-procedure',
@@ -160,6 +173,13 @@ export const knowledgeMap: Record<string, ProcedureKnowledge> = {
   // Bariatric Surgery Procedures
   'sleeve-gastrectomy': {
     what: 'sleeve-gastrectomy-what',
+    // Unlike rhinoplasty/hair-transplant/gastric-bypass below, this entry had
+    // no separate 'process' content key at all - only 'preparation', which
+    // the chatbot adapter never reads (it only reads what/process/
+    // candidates/recovery). Since 'preparation' here is genuinely about the
+    // pre-operative process (medical evaluation, diet, psych screening),
+    // reusing it as 'process' is a safe wiring fix, not new content.
+    process: 'sleeve-gastrectomy-preparation',
     candidates: 'sleeve-gastrectomy-candidates',
     preparation: 'sleeve-gastrectomy-preparation',
     recovery: 'sleeve-gastrectomy-recovery',
@@ -179,6 +199,15 @@ export const knowledgeMap: Record<string, ProcedureKnowledge> = {
     candidates: 'gastric-balloon-candidates',
     recovery: 'gastric-balloon-removal',
     risks: 'bariatric-surgery-risks',
+  },
+  // Had no entry at all, despite this procedure's own real content already
+  // existing (servicesData.ts's own details.tabs references these same
+  // keys for its /services page) - just never wired into the chatbot.
+  'swallowable-gastric-balloon': {
+    what: 'swallowable-balloon-what',
+    process: 'swallowable-balloon-program',
+    candidates: 'swallowable-balloon-candidates',
+    recovery: 'swallowable-balloon-aftercare',
   },
   'gastric-botox': {
     what: 'gastric-botox-what',
@@ -249,9 +278,16 @@ export const PROCEDURE_SEARCH_KEYWORDS: Record<string, string[]> = {
   'sleeve-gastrectomy': ['sleeve', 'gastric sleeve', 'vsg'],
   'gastric-bypass': ['gastric bypass', 'bypass surgery'],
   'gastric-balloon': ['gastric balloon', 'stomach balloon'],
+  // Previously had no search keywords at all, so any phrasing other than its
+  // exact full title ("Swallowable Gastric Balloon (Allurion)") or exact
+  // slug fell back to the plain 'gastric-balloon' item instead - found via
+  // a self-consistency test that asks about every catalog item using its
+  // own title/slug/keywords and checks it resolves to itself.
+  'swallowable-gastric-balloon': ['swallowable balloon', 'allurion', 'allurion balloon', 'swallowable gastric balloon'],
   'gastric-botox': ['gastric botox', 'stomach botox'],
   'breast-augmentation': ['breast implants', 'boob job', 'augmentation'],
   'breast-lift': ['breast lift', 'mastopexy'],
+  'breast-reduction': ['breast reduction', 'reduction mammoplasty'],
   'tummy-tuck': ['tummy tuck', 'abdominoplasty'],
   'bbl': ['bbl', 'brazilian butt lift', 'butt lift'],
   'vaser-liposuction': ['vaser', 'lipo', 'liposuction'],

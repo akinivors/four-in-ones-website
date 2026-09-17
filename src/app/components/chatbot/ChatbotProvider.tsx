@@ -2,7 +2,7 @@
 'use client'
 
 import React from 'react'
-import ModernChatbot from './modern/ModernChatbot'
+import ModernChatbot from './ModernChatbot'
 
 export default function ChatbotProvider() {
   return (

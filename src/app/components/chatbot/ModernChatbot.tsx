@@ -4,13 +4,13 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { X, Send, Bot, User } from 'lucide-react'
 import Image from 'next/image'
-import { ChatMessage, ChatContext } from './types'
-import { ModernAIEngine } from './aiEngine'
+import { ChatMessage, ChatContext } from './core/types'
+import { chatEngine } from './config'
 
 // --- NEW IMPORTS ---
 import { usePathname } from 'next/navigation'
 import { servicesData, Service } from '@/lib/servicesData'
-import { CHATBOT_CONFIG, SUGGESTIONS, PROACTIVE_GREETINGS } from './config'
+import { CHATBOT_CONFIG, SUGGESTIONS, PROACTIVE_GREETINGS } from './config/siteConfig'
 // --- END NEW IMPORTS ---
 
 
@@ -97,7 +97,7 @@ export default function ModernChatbot({
   // Refs
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const aiEngine = useRef(ModernAIEngine.getInstance())
+  const aiEngine = useRef(chatEngine)
 
   // Auto-scroll to bottom. Instant, not smooth: a single message (text + up to
   // 4 suggestion chips + a CTA button) can be taller than the scrollable message
