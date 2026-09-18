@@ -52,6 +52,7 @@ const FOLLOW_UP_PATTERNS = [
 
 export class ChatEngine {
   private knowledgeSources: KnowledgeSource[] = []
+  private foldCase: (s: string) => string
   private correctTypos: (query: string) => string
   private isLikelyNonEnglish: (query: string) => boolean
   private faqStopwords: Set<string>
@@ -74,17 +75,24 @@ export class ChatEngine {
   constructor(private config: ChatbotConfig) {
     const catalog = config.catalog ?? []
 
+    // Locale-aware only when a project explicitly opts in (config.locale) -
+    // defaults to today's exact plain toLowerCase. See the comment on
+    // ChatbotConfig.locale in types.ts for why this can't default to any
+    // particular non-English locale's rules unconditionally.
+    this.foldCase = config.locale ? (s: string) => s.toLocaleLowerCase(config.locale) : (s: string) => s.toLowerCase()
+
     this.correctTypos = createTypoCorrector({
       vocabularyPhrases: [
         ...catalog.map(item => item.title),
         ...catalog.flatMap(item => item.searchKeywords ?? [])
       ],
       extraWords: config.vocabulary?.extraWords,
-      protectedWords: config.vocabulary?.protectedWords
+      protectedWords: config.vocabulary?.protectedWords,
+      foldCase: this.foldCase
     })
 
     this.isLikelyNonEnglish = createNonEnglishDetector({ exemptCharacters: config.nonEnglish?.exemptCharacters })
-    this.faqStopwords = new Set([...STOPWORDS, ...(config.faq.stopwords ?? []).map(w => w.toLowerCase())])
+    this.faqStopwords = new Set([...STOPWORDS, ...(config.faq.stopwords ?? []).map(this.foldCase)])
 
     this.botIdentityPatterns = [...DEFAULT_BOT_IDENTITY_PATTERNS, ...(config.botIdentity?.extraPatterns ?? [])]
     this.offTopicPatterns = [...DEFAULT_OFF_TOPIC_PATTERNS, ...(config.offTopic?.extraPatterns ?? [])]
@@ -283,7 +291,7 @@ export class ChatEngine {
   }
 
   private normalizeQuery(query: string): string {
-    return query.toLowerCase().replace(/[?,!.]/g, '')
+    return this.foldCase(query).replace(/[?,!.]/g, '')
   }
 
   // Exact match only (not .includes()) - short words like 'hi' are substrings
@@ -350,7 +358,7 @@ export class ChatEngine {
   private isFollowUpQuestion(query: string): boolean {
     const matchesFollowUp = FOLLOW_UP_PATTERNS.some(pattern => query.includes(pattern))
     const catalog = this.config.catalog ?? []
-    const hasItemName = catalog.some(item => query.includes(item.title.toLowerCase()) || query.includes(item.slug))
+    const hasItemName = catalog.some(item => query.includes(this.foldCase(item.title)) || query.includes(item.slug))
     return matchesFollowUp && !hasItemName
   }
 
@@ -368,14 +376,14 @@ export class ChatEngine {
   // regardless of catalog array order, making the longer/more specific
   // item's own name unable to ever resolve to itself.
   private findCatalogItem(query: string): CatalogItem | null {
-    const lowerQuery = query.toLowerCase()
+    const lowerQuery = this.foldCase(query)
     const catalog = this.config.catalog ?? []
 
     let bestItem: CatalogItem | null = null
     let bestMatchLength = -1
 
     for (const item of catalog) {
-      const title = item.title.toLowerCase()
+      const title = this.foldCase(item.title)
       if (lowerQuery.includes(title) && title.length > bestMatchLength) {
         bestItem = item
         bestMatchLength = title.length
@@ -407,12 +415,13 @@ export class ChatEngine {
     const match = scoreFaqMatches(normalizedQuery, this.config.faq.items, context, {
       stopwords: this.faqStopwords,
       shortAbbreviations: this.config.faq.shortAbbreviations,
-      scoreBoosts: this.config.faq.scoreBoosts
+      scoreBoosts: this.config.faq.scoreBoosts,
+      foldCase: this.foldCase
     })
 
     if (!match || match.score < this.minFaqScore) return null
 
-    const category = match.faq.category.toLowerCase()
+    const category = this.foldCase(match.faq.category)
     const contextualSuggestions = this.config.faq.categorySuggestions?.[category] ?? this.config.defaultSuggestions
 
     return {
@@ -421,7 +430,7 @@ export class ChatEngine {
       ctaButton: this.config.faq.ctaButton ?? this.config.defaultCta,
       confidence: 0.85,
       source: 'faq',
-      intent: `faq_${match.faq.category.toLowerCase()}`
+      intent: `faq_${category}`
     }
   }
 

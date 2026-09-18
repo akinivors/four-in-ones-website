@@ -94,31 +94,41 @@ export function levenshteinDistance(a: string, b: string): number {
 // Builds a vocabulary set from raw phrases (e.g. catalog item titles, search-
 // keyword phrases) by splitting each on non-letter characters - the same
 // tokenization this project always used, just no longer tied to importing
-// servicesData/chatbotKnowledgeMap directly.
-function buildVocabulary(vocabularyPhrases: string[], extraWords: string[]): Set<string> {
+// servicesData/chatbotKnowledgeMap directly. Split on \p{L} (any Unicode
+// letter), not [a-z]: the latter treats ı/ş/ğ/ü/ö/ç as separators, shattering
+// real Turkish words ("İnfertilite (Kısırlık)" -> ['i','nfertilite','k','s',
+// 'rl','k']) - found when porting core to a Turkish-primary project, where it
+// silently disabled typo-correction for any vocabulary word containing one of
+// those letters. foldCase defaults to plain toLowerCase (today's exact
+// behavior) - see the comment on ChatbotConfig.locale in types.ts for why a
+// blanket switch to locale-aware folding isn't safe to apply unconditionally.
+function buildVocabulary(vocabularyPhrases: string[], extraWords: string[], foldCase: (s: string) => string): Set<string> {
   const words = new Set<string>()
   const addPhrase = (phrase: string) => {
-    phrase.toLowerCase().split(/[^a-z]+/).forEach(w => { if (w) words.add(w) })
+    foldCase(phrase).split(/[^\p{L}]+/u).forEach(w => { if (w) words.add(w) })
   }
   vocabularyPhrases.forEach(addPhrase)
-  extraWords.forEach(w => words.add(w.toLowerCase()))
+  extraWords.forEach(w => words.add(foldCase(w)))
   return words
 }
 
 // Builds a query corrector bound to a specific project's vocabulary. Call
 // once (the underlying vocabulary/correction-target sets are built eagerly
-// and reused for every query), not per-request.
+// and reused for every query), not per-request. foldCase lets a caller
+// (ChatEngine, when config.locale is set) supply locale-aware lowercasing;
+// left unset, this defaults to plain toLowerCase, identical to before.
 export function createTypoCorrector(options: {
   vocabularyPhrases?: string[]
   extraWords?: string[]
   protectedWords?: string[]
+  foldCase?: (s: string) => string
 } = {}): (query: string) => string {
-  const { vocabularyPhrases = [], extraWords = [], protectedWords = [] } = options
+  const { vocabularyPhrases = [], extraWords = [], protectedWords = [], foldCase = (s: string) => s.toLowerCase() } = options
 
   // The full set of words this project's bot "knows" - used to recognize a
   // word is already correct (skip correction) and, in a future project, could
   // feed language detection too. Deliberately broader than correctionTargets.
-  const vocabulary = buildVocabulary(vocabularyPhrases, extraWords)
+  const vocabulary = buildVocabulary(vocabularyPhrases, extraWords, foldCase)
 
   // Subset of vocabulary usable as a fuzzy-correction *target* - length >= 5
   // only. Short words (4 letters and under) are excluded on purpose: at that
@@ -131,7 +141,7 @@ export function createTypoCorrector(options: {
   // unrelated typo gets "corrected" into.
   const correctionTargets = new Set(Array.from(vocabulary).filter(w => w.length >= 5))
 
-  const allProtectedWords = new Set([...BASE_PROTECTED_WORDS, ...protectedWords.map(w => w.toLowerCase())])
+  const allProtectedWords = new Set([...BASE_PROTECTED_WORDS, ...protectedWords.map(foldCase)])
 
   // Corrects likely misspellings of important vocabulary words by rewriting
   // the query string itself, word by word, so every existing substring-based
@@ -152,15 +162,18 @@ export function createTypoCorrector(options: {
       // parens were a 2-character typo, and gets "corrected" straight into
       // losing its parens. Only the outer edges are stripped (not interior
       // characters), so an apostrophe in the middle of a word like "don't"
-      // is untouched.
-      const leadingMatch = word.match(/^[^a-z]*/i)
-      const trailingMatch = word.match(/[^a-z]*$/i)
+      // is untouched. \p{L} (any Unicode letter), not [a-z]: the latter
+      // misclassifies a Turkish word's own leading/trailing letter (ı/ş/ğ/ü/
+      // ö/ç) as "punctuation" to strip - "üzücü" was silently mangled into
+      // "züc" before comparison.
+      const leadingMatch = word.match(/^[^\p{L}]*/u)
+      const trailingMatch = word.match(/[^\p{L}]*$/u)
       const prefix = leadingMatch?.[0] ?? ''
       const suffix = trailingMatch?.[0] ?? ''
       const core = word.slice(prefix.length, word.length - suffix.length)
 
       if (core.length < 4) return word
-      const lower = core.toLowerCase()
+      const lower = foldCase(core)
       if (vocabulary.has(lower) || STOPWORDS.has(lower) || allProtectedWords.has(lower)) {
         return word
       }

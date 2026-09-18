@@ -254,6 +254,21 @@ export interface InteractionLogEntry {
 export interface ChatbotConfig {
   priorityIntents: Intent[]
 
+  // BCP-47 language tag (e.g. 'tr') for locale-aware lowercasing wherever
+  // the engine compares two independently-cased strings (a query against a
+  // catalog title, an FAQ question/answer, a vocabulary word). Unset (the
+  // default) means today's exact plain .toLowerCase() everywhere - this
+  // matters because a blanket switch to Turkish rules is NOT safe to apply
+  // unconditionally: Turkish locale rules fold capital 'I' to dotless 'ı',
+  // not 'i' ("IVF Treatment" -> "ıvf treatment"), which would break matching
+  // for perfectly ordinary English text. Only set this when the project's
+  // catalog/FAQ/query text is genuinely in that language - found necessary
+  // when porting core to a Turkish-primary project: plain .toLowerCase()
+  // turns 'İ' into a dotted-i *combining sequence*, not plain 'i'
+  // ('İnfertilite'.toLowerCase() !== 'infertilite'), so a plainly-typed
+  // Turkish query silently failed to match its own catalog item's title.
+  locale?: string
+
   faq: {
     items: FAQItem[]
     scoreBoosts?: FaqScoreBoost[]

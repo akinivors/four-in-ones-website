@@ -16,9 +16,14 @@ export function scoreFaqMatches(
   normalizedQuery: string,
   faqItems: FAQItem[],
   context: ChatContext,
-  options: { stopwords: Set<string>; shortAbbreviations?: string[]; scoreBoosts?: FaqScoreBoost[] }
+  options: { stopwords: Set<string>; shortAbbreviations?: string[]; scoreBoosts?: FaqScoreBoost[]; foldCase?: (s: string) => string }
 ): FaqMatch | null {
-  const { stopwords, shortAbbreviations = [], scoreBoosts = [] } = options
+  // foldCase lets a caller (ChatEngine, when config.locale is set) supply
+  // locale-aware lowercasing for faq.question/answer - normalizedQuery
+  // itself doesn't need it here, since it already went through the same
+  // fold once upstream (in normalizeQuery) and re-folding an already-
+  // lowercase string is a harmless no-op regardless of locale rules.
+  const { stopwords, shortAbbreviations = [], scoreBoosts = [], foldCase = (s: string) => s.toLowerCase() } = options
 
   // Stopwords excluded, not just length>=3: common words like "when"/"can"/
   // "after" appear across many FAQs and can out-score the FAQ that's
@@ -40,8 +45,8 @@ export function scoreFaqMatches(
   let bestMatch: FaqMatch | null = null
 
   for (const faq of faqItems) {
-    const questionLower = faq.question.toLowerCase()
-    const answerLower = faq.answer.toLowerCase()
+    const questionLower = foldCase(faq.question)
+    const answerLower = foldCase(faq.answer)
     let score = 0
 
     for (const word of queryWords) {

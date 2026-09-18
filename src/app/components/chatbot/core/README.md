@@ -111,6 +111,22 @@ a project where one of those languages IS primary:
   also need to lower `config.faq.minScore` below its default of 2 - a
   different language's queries don't necessarily carry the same word-count
   patterns English does.
+- **`config.locale`** — a BCP-47 tag (e.g. `'tr'`), found necessary by a
+  second real port attempt on a genuinely Turkish-primary project. Plain
+  `.toLowerCase()` doesn't round-trip Turkish text correctly: `'İnfertilite'
+  .toLowerCase()` produces a dotted-i *combining sequence*, not plain `'i'`,
+  so a visitor who plainly types `"infertilite"` silently fails to match your
+  own catalog item's title. The same underlying letters (`ı ş ğ ü ö ç`) also
+  break vocabulary tokenization if treated as ASCII-only. Setting
+  `locale: 'tr'` fixes both, via a bound case-fold function used everywhere
+  the engine compares two independently-cased strings (query vs. catalog
+  title, query vs. FAQ text, query word vs. vocabulary word). Left unset
+  (the default), behavior is byte-identical to not having this field at all -
+  **do not set this to `'tr'` "just in case"**: Turkish locale rules fold
+  capital `I` to dotless `ı`, not `i`, which silently breaks matching for
+  ordinary English text containing a capital I (`"IVF Treatment"` would fold
+  to `"ıvf treatment"`). Only set it when your catalog/FAQ/query text is
+  genuinely in that language.
 
 ## What's NOT generic yet
 
