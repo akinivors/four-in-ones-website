@@ -261,6 +261,15 @@ export interface ChatbotConfig {
     categorySuggestions?: Record<string, string[]>
     ctaButton?: ChatbotResponse['ctaButton'] // falls back to defaultCta; a project's FAQ answers may want their own CTA (e.g. "View full FAQ") distinct from the general one
     minScore?: number // default 2
+    // Additive to core's own (English) stopword list. core/faqScorer.ts
+    // filters these out of the query before scoring - without a project's
+    // own function words here, none of a non-English FAQ set's own common
+    // words get filtered, which inflates false-positive matches (acute with
+    // a small FAQ set, where one unfiltered word can cross the match
+    // threshold against an unrelated FAQ on its own). Found via a real
+    // second-project port attempt: a from-scratch, non-English project has
+    // no way to add its own stopwords today.
+    stopwords?: string[]
   }
 
   catalog?: CatalogItem[]
@@ -295,7 +304,19 @@ export interface ChatbotConfig {
   botIdentity?: PatternResponseOverride
   offTopic?: PatternResponseOverride
   frustrated?: PatternResponseOverride
-  nonEnglish?: { response?: Partial<ChatbotResponse> }
+  nonEnglish?: {
+    response?: Partial<ChatbotResponse>
+    // Diacritic characters to exclude from the "this probably isn't
+    // English" heuristic - e.g. a project whose PRIMARY market speaks
+    // Turkish should exempt 'çşğıü' (and friends), since routine, expected
+    // messages would otherwise constantly misfire as "foreign" (found via a
+    // real second-project port attempt where nearly every real message
+    // contained a diacritic). Core's own default diacritic set is tuned for
+    // a project whose primary visitors are English-speaking with Turkish/
+    // German/etc. as secondary languages - a project where one of those
+    // languages instead IS primary needs to exempt its own diacritics here.
+    exemptCharacters?: string
+  }
   repeatedQuery?: { response?: Partial<ChatbotResponse> }
   bareGreeting?: { extraPatterns?: string[]; response?: Partial<ChatbotResponse> }
   genericFallback?: { response?: Partial<ChatbotResponse> }

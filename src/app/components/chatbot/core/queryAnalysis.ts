@@ -193,36 +193,55 @@ export function createTypoCorrector(options: {
 }
 
 // Non-Latin scripts commonly seen from international visitors: Arabic,
-// Cyrillic, CJK, Hiragana/Katakana, Hangul, Hebrew.
+// Cyrillic, CJK, Hiragana/Katakana, Hangul, Hebrew. Not exemptable - a
+// project's primary language is never actually written in a *different*
+// script than the one its own UI/config text uses, so unlike the Latin
+// diacritics below, there's no realistic case for a false positive here.
 const NON_LATIN_SCRIPT_REGEX = /[؀-ۿЀ-ӿ一-鿿぀-ヿ가-힯֐-׿]/
+
 // Diacritics essentially unused in English but common in Turkish/German/French/
-// Spanish/Portuguese/Italian - relevant here since this clinic's own visitor
-// base skews Turkish/German. The full accented-vowel set matters, not just a
+// Spanish/Portuguese/Italian. The full accented-vowel set matters, not just a
 // couple of examples: testing found a Spanish sentence ("Cuánto cuesta la
 // cirugía...") slip through with only é/è/ê/à/ñ covered, since á/í weren't in
-// the set. Near-zero false-positive rate against genuine English input.
-const NON_ENGLISH_LATIN_DIACRITICS_REGEX = /[çşğıüößáàâäãåéèêëíìîïóòôõúùûñ]/i
+// the set. Kept as a plain character list (not a compiled regex) so
+// createNonEnglishDetector can exclude a project's own primary-language
+// diacritics from it - see the comment there for why that matters.
+const NON_ENGLISH_LATIN_DIACRITICS = 'çşğıüößáàâäãåéèêëíìîïóòôõúùûñ'
 
-// "This probably isn't English" check for the chatbot's last-resort fallback.
-// Deliberately restricted to the two high-confidence signals (non-Latin
-// script, or Turkish/German/French/Spanish diacritics - relevant since this
-// clinic's own visitor base skews Turkish/German). An earlier version also
-// flagged any plain-Latin message with zero recognized stopword/vocabulary
-// words, but broad testing found that misfires constantly on ordinary but
-// off-topic or casual English that just doesn't happen to use this bot's
-// narrow vocabulary or a common function word - a short grocery list, a
-// pasted email signature, slangy phrasing ("yo dawg whats good"). Since
-// genuinely non-English *plain-Latin, no-diacritic* text (e.g. Indonesian) is
-// a rare case for this business's realistic visitor base, and such a message
-// still degrades gracefully to the ordinary fallback rather than a wrong
-// answer, the weak signal did more harm (confusing real English-speaking
-// visitors) than good.
-export function isLikelyNonEnglish(query: string): boolean {
-  const trimmed = query.trim()
-  if (!trimmed) return false
+// Builds the "this probably isn't English" check for the chatbot's last-
+// resort fallback, bound to a project's own exemptions. Deliberately
+// restricted to two high-confidence signals (non-Latin script, or Latin
+// diacritics unused in English) - an earlier version also flagged any plain-
+// Latin message with zero recognized stopword/vocabulary words, but broad
+// testing found that misfires constantly on ordinary but off-topic or casual
+// English that just doesn't happen to use this bot's narrow vocabulary or a
+// common function word - a short grocery list, a pasted email signature,
+// slangy phrasing ("yo dawg whats good"). Since genuinely non-English
+// *plain-Latin, no-diacritic* text (e.g. Indonesian) is a rare case for most
+// projects' realistic visitor base, and such a message still degrades
+// gracefully to the ordinary fallback rather than a wrong answer, the weak
+// signal did more harm (confusing real English-speaking visitors) than good.
+//
+// exemptCharacters matters for a project whose PRIMARY market speaks one of
+// the languages above: found via a real second-project port attempt where
+// the primary language was Turkish, so nearly every real message contained
+// a diacritic, and this check - run before the off-topic/frustrated checks
+// in the fallback chain - was intercepting almost everything before those
+// ever got a chance to run. A project in that situation exempts its own
+// primary language's diacritics (config.nonEnglish.exemptCharacters), and
+// this check goes back to catching only what's genuinely foreign to it.
+export function createNonEnglishDetector(options: { exemptCharacters?: string } = {}): (query: string) => boolean {
+  const exempt = new Set((options.exemptCharacters ?? '').toLowerCase())
+  const activeDiacritics = NON_ENGLISH_LATIN_DIACRITICS.split('').filter(ch => !exempt.has(ch))
+  const diacriticsRegex = activeDiacritics.length > 0 ? new RegExp(`[${activeDiacritics.join('')}]`, 'i') : null
 
-  if (NON_LATIN_SCRIPT_REGEX.test(trimmed)) return true
-  if (NON_ENGLISH_LATIN_DIACRITICS_REGEX.test(trimmed)) return true
+  return function isLikelyNonEnglish(query: string): boolean {
+    const trimmed = query.trim()
+    if (!trimmed) return false
 
-  return false
+    if (NON_LATIN_SCRIPT_REGEX.test(trimmed)) return true
+    if (diacriticsRegex?.test(trimmed)) return true
+
+    return false
+  }
 }

@@ -6,7 +6,7 @@ import {
   ChatbotConfig, ChatbotResponse, ChatContext, KnowledgeSource, Intent, CatalogItem, QuestionTypeWordLists,
   InteractionLogEntry
 } from './types'
-import { createTypoCorrector, isLikelyNonEnglish, STOPWORDS } from './queryAnalysis'
+import { createTypoCorrector, createNonEnglishDetector, STOPWORDS } from './queryAnalysis'
 import { scoreFaqMatches } from './faqScorer'
 import { detectQuestionType, DEFAULT_QUESTION_TYPE_WORDS } from './questionType'
 import { DEFAULT_CATALOG_RESPONSES } from './catalogDefaults'
@@ -53,6 +53,8 @@ const FOLLOW_UP_PATTERNS = [
 export class ChatEngine {
   private knowledgeSources: KnowledgeSource[] = []
   private correctTypos: (query: string) => string
+  private isLikelyNonEnglish: (query: string) => boolean
+  private faqStopwords: Set<string>
   private botIdentityPatterns: string[]
   private offTopicPatterns: string[]
   private frustratedPatterns: string[]
@@ -80,6 +82,9 @@ export class ChatEngine {
       extraWords: config.vocabulary?.extraWords,
       protectedWords: config.vocabulary?.protectedWords
     })
+
+    this.isLikelyNonEnglish = createNonEnglishDetector({ exemptCharacters: config.nonEnglish?.exemptCharacters })
+    this.faqStopwords = new Set([...STOPWORDS, ...(config.faq.stopwords ?? []).map(w => w.toLowerCase())])
 
     this.botIdentityPatterns = [...DEFAULT_BOT_IDENTITY_PATTERNS, ...(config.botIdentity?.extraPatterns ?? [])]
     this.offTopicPatterns = [...DEFAULT_OFF_TOPIC_PATTERNS, ...(config.offTopic?.extraPatterns ?? [])]
@@ -400,7 +405,7 @@ export class ChatEngine {
 
   private checkFaqKnowledge(normalizedQuery: string, context: ChatContext): ChatbotResponse | null {
     const match = scoreFaqMatches(normalizedQuery, this.config.faq.items, context, {
-      stopwords: STOPWORDS,
+      stopwords: this.faqStopwords,
       shortAbbreviations: this.config.faq.shortAbbreviations,
       scoreBoosts: this.config.faq.scoreBoosts
     })
@@ -421,7 +426,7 @@ export class ChatEngine {
   }
 
   private generateIntelligentFallback(query: string, _context: ChatContext): ChatbotResponse {
-    if (isLikelyNonEnglish(query)) {
+    if (this.isLikelyNonEnglish(query)) {
       return this.nonEnglishResponse
     }
 

@@ -80,6 +80,38 @@ as a full override instead of trying to force that nuance through
 `catalogResponses` for a bucket whose reply needs real, business-specific
 copy rather than the generic default in `catalogDefaults.ts`.
 
+## If your project's primary language isn't English
+
+Found by porting this core into a second, non-English-primary project - two
+things default to assuming English is the *primary* language and secondary
+languages (if any) show up as occasional diacritics, which is backwards for
+a project where one of those languages IS primary:
+
+- **`config.nonEnglish.exemptCharacters`** — the "this probably isn't
+  English" check (used by the last-resort fallback) flags Turkish/German/
+  French/Spanish/etc. diacritics as foreign. If your own primary market
+  speaks one of those languages, nearly every real message contains one of
+  those characters and gets wrongly redirected as "please write in English" -
+  worse, that check runs *before* the off-topic/frustrated checks, so it was
+  quietly preventing those from ever running on most of your real traffic.
+  Pass the diacritic characters your own language actually uses (e.g.
+  `exemptCharacters: 'çşğıüö'` for Turkish) and this stops misfiring on them.
+  Note this only stops the *mislabeling* - it doesn't make `botIdentity`/
+  `offTopic`/`frustrated` themselves multilingual, since their default
+  pattern lists are English literals. Add your own language's equivalents
+  via each one's `extraPatterns` if you need those to fire too.
+- **`config.faq.stopwords`** — the FAQ scorer filters English function words
+  (the/a/is/are/...) out of the query before scoring. For a non-English FAQ
+  set, none of your language's own function words get filtered, which
+  inflates false-positive matches - especially with a small FAQ list, where
+  one unfiltered common word can cross the match threshold against an
+  unrelated FAQ on its own. Supply your own function words here; they're
+  additive to core's English list, not a replacement. If tightening this
+  drops a query's surviving content words to just one short word, you may
+  also need to lower `config.faq.minScore` below its default of 2 - a
+  different language's queries don't necessarily carry the same word-count
+  patterns English does.
+
 ## What's NOT generic yet
 
 The actual React widget component (`../ModernChatbot.tsx`) and its provider
