@@ -276,6 +276,24 @@ export interface ChatbotConfig {
     categorySuggestions?: Record<string, string[]>
     ctaButton?: ChatbotResponse['ctaButton'] // falls back to defaultCta; a project's FAQ answers may want their own CTA (e.g. "View full FAQ") distinct from the general one
     minScore?: number // default 2
+    // Opt-in: let a *strong* FAQ match beat a catalog-item answer. By
+    // default a query that names a catalog item is answered from the
+    // catalog (its generic intro, or a "which one?" prompt for a bare bucket
+    // word) before FAQs are ever consulted - fine when FAQ questions rarely
+    // contain catalog names, wrong when they routinely do: found via a real
+    // IVF-clinic port where nearly every FAQ question contains the catalog
+    // item's own name ("...tüp bebek..."), so the clinic's real, doctor-
+    // written FAQ answers were being replaced by a generic catalog
+    // paragraph. "Strong" = at least minMatchedWords of the query's content
+    // words appear in that FAQ's *question* AND they make up at least
+    // minCoverage of the query's content words - a bare topic mention
+    // ("ivf", "tüp bebek") fails both, a question that restates the FAQ
+    // passes. When NO item is named (only a bucket word like "after"/"cost"
+    // fired), the FAQ merely has to clear minScore - the only thing it beats
+    // there is a "which one did you mean?" prompt. Unset (the default)
+    // leaves today's catalog-first order byte-for-byte unchanged; setting it
+    // to {} uses 3 words / 0.7 coverage.
+    preempt?: { minMatchedWords?: number; minCoverage?: number }
     // Additive to core's own (English) stopword list. core/faqScorer.ts
     // filters these out of the query before scoring - without a project's
     // own function words here, none of a non-English FAQ set's own common
@@ -304,6 +322,17 @@ export interface ChatbotConfig {
   clarifyingExampleLabels?: string[]
 
   vocabulary?: { extraWords?: string[]; protectedWords?: string[] }
+  // Additive to core's own (English) FOLLOW_UP_PATTERNS - the phrases that
+  // let a bare/short follow-up ("cost?", "what about recovery") reuse
+  // whatever catalog item context.lastProcedure is already tracking,
+  // instead of falling through to a generic "which treatment?" prompt.
+  // Unlike botIdentity/offTopic/frustrated/bareGreeting, this list had no
+  // extraPatterns hook at all until found missing via a real non-English
+  // port: every one of THOSE lists could already be extended per-project,
+  // but this one couldn't, so a Turkish-primary project's most natural
+  // follow-up phrasing ("maliyeti nedir", "süreç nasıl işler") silently
+  // never matched, and every follow-up lost the previously-named item.
+  followUp?: { extraPatterns?: string[] }
   questionTypeWords?: Partial<QuestionTypeWordLists>
   // Full-override escape hatch: if supplied, the engine calls this instead of
   // its own generic, word-list-driven classifier. See the comment on

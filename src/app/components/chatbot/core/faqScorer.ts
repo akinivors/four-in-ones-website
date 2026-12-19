@@ -10,6 +10,13 @@ import { FAQItem, FaqScoreBoost, ChatContext } from './types'
 export interface FaqMatch {
   faq: FAQItem
   score: number
+  // How many of the query's content words appear in the matched FAQ's
+  // *question* (not its answer), and how many content words the query had
+  // in total. The raw score above can't tell a bare topic mention ("ivf"
+  // matches many FAQs weakly) from a question that genuinely restates one
+  // FAQ - coverage (matched / total) can, which is what faq.preempt uses.
+  matchedQuestionWords: number
+  queryWordCount: number
 }
 
 export function scoreFaqMatches(
@@ -48,9 +55,13 @@ export function scoreFaqMatches(
     const questionLower = foldCase(faq.question)
     const answerLower = foldCase(faq.answer)
     let score = 0
+    let matchedQuestionWords = 0
 
     for (const word of queryWords) {
-      if (questionLower.includes(word)) score++
+      if (questionLower.includes(word)) {
+        score++
+        matchedQuestionWords++
+      }
       if (answerLower.includes(word)) score += 0.5
     }
 
@@ -61,7 +72,7 @@ export function scoreFaqMatches(
     }
 
     if (score > (bestMatch?.score ?? 0)) {
-      bestMatch = { faq, score }
+      bestMatch = { faq, score, matchedQuestionWords, queryWordCount: queryWords.length }
     }
   }
 

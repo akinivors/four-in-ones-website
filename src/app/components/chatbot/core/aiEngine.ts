@@ -60,6 +60,7 @@ export class ChatEngine {
   private offTopicPatterns: string[]
   private frustratedPatterns: string[]
   private bareGreetingPatterns: string[]
+  private followUpPatterns: string[]
   private botIdentityResponse: ChatbotResponse
   private offTopicResponse: ChatbotResponse
   private frustratedResponse: ChatbotResponse
@@ -69,6 +70,7 @@ export class ChatEngine {
   private repeatedQueryResponse: ChatbotResponse
   private questionTypeWords: QuestionTypeWordLists
   private minFaqScore: number
+  private faqPreempt: { minMatchedWords: number; minCoverage: number } | null
   private freshnessWindow: number
   private clarifyingExampleLabels: string[]
 
@@ -98,6 +100,7 @@ export class ChatEngine {
     this.offTopicPatterns = [...DEFAULT_OFF_TOPIC_PATTERNS, ...(config.offTopic?.extraPatterns ?? [])]
     this.frustratedPatterns = [...DEFAULT_FRUSTRATED_PATTERNS, ...(config.frustrated?.extraPatterns ?? [])]
     this.bareGreetingPatterns = [...DEFAULT_BARE_GREETING_PATTERNS, ...(config.bareGreeting?.extraPatterns ?? [])]
+    this.followUpPatterns = [...FOLLOW_UP_PATTERNS, ...(config.followUp?.extraPatterns ?? [])]
 
     this.botIdentityResponse = { ...DEFAULT_BOT_IDENTITY_RESPONSE, ...config.botIdentity?.response }
     this.offTopicResponse = { ...DEFAULT_OFF_TOPIC_RESPONSE, ...config.offTopic?.response }
@@ -109,6 +112,9 @@ export class ChatEngine {
 
     this.questionTypeWords = { ...DEFAULT_QUESTION_TYPE_WORDS, ...config.questionTypeWords }
     this.minFaqScore = config.faq.minScore ?? 2
+    this.faqPreempt = config.faq.preempt
+      ? { minMatchedWords: config.faq.preempt.minMatchedWords ?? 3, minCoverage: config.faq.preempt.minCoverage ?? 0.7 }
+      : null
     this.freshnessWindow = config.procedureContextFreshnessWindow ?? 2
     this.clarifyingExampleLabels = config.clarifyingExampleLabels ?? catalog.slice(0, 4).map(item => item.title)
   }
@@ -196,6 +202,29 @@ export class ChatEngine {
       }
       if (process.env.NODE_ENV === 'development') {
         console.log('💾 Stored item in context:', item.title)
+      }
+    }
+
+    // Opt-in (config.faq.preempt): an FAQ match beats a catalog answer -
+    // only reached when the catalog is about to answer (an item was named,
+    // or a bucket word fired), so a query the catalog wouldn't have touched
+    // keeps flowing to the ordinary FAQ step below unchanged. With an item
+    // named the match must be *strong* (a bare "ivf" must still reach the
+    // catalog); with none named, the only thing it would beat is a "which
+    // one did you mean?" clarifying prompt, so an ordinary FAQ match is
+    // enough - a question like "is rest needed after the transfer?" has a
+    // bucket word ("after") but no item, and its FAQ is the better answer.
+    if (this.faqPreempt && (item || questionType !== 'intro')) {
+      const strongFaq = this.checkFaqKnowledge(normalizedQuery, context, item ? this.faqPreempt : undefined)
+      if (strongFaq) {
+        context.conversationHistory.push({
+          query: normalizedQuery,
+          intent: strongFaq.intent || 'faq',
+          timestamp: new Date(),
+          procedureSlug: context.lastProcedure?.slug
+        })
+        this.logInteraction(normalizedQuery, strongFaq, context)
+        return strongFaq
       }
     }
 
@@ -324,7 +353,18 @@ export class ChatEngine {
     let bestMatchLength = -1
 
     for (const intent of this.config.priorityIntents) {
-      const matchedPattern = intent.patterns.find(pattern => query.includes(pattern))
+      // The *longest* matching pattern within this intent, not the first one
+      // listed: .find() returned whichever matching pattern came first in the
+      // list, so an intent listing "email" before "email address" only ever
+      // scored 5 characters for a query containing both - and lost to another
+      // intent's shorter-but-first-listed 7-character pattern, contradicting
+      // "longest pattern match wins" as documented.
+      let matchedPattern: string | undefined
+      for (const pattern of intent.patterns) {
+        if (query.includes(pattern) && (!matchedPattern || pattern.length > matchedPattern.length)) {
+          matchedPattern = pattern
+        }
+      }
       if (matchedPattern && matchedPattern.length > bestMatchLength) {
         bestIntent = intent
         bestMatchLength = matchedPattern.length
@@ -356,7 +396,7 @@ export class ChatEngine {
   // Is this a follow-up question that doesn't name a catalog item (so context
   // should fill in which one it's about)?
   private isFollowUpQuestion(query: string): boolean {
-    const matchesFollowUp = FOLLOW_UP_PATTERNS.some(pattern => query.includes(pattern))
+    const matchesFollowUp = this.followUpPatterns.some(pattern => query.includes(pattern))
     const catalog = this.config.catalog ?? []
     const hasItemName = catalog.some(item => query.includes(this.foldCase(item.title)) || query.includes(item.slug))
     return matchesFollowUp && !hasItemName
@@ -411,7 +451,11 @@ export class ChatEngine {
     return generator(item, this.config)
   }
 
-  private checkFaqKnowledge(normalizedQuery: string, context: ChatContext): ChatbotResponse | null {
+  private checkFaqKnowledge(
+    normalizedQuery: string,
+    context: ChatContext,
+    preempt?: { minMatchedWords: number; minCoverage: number }
+  ): ChatbotResponse | null {
     const match = scoreFaqMatches(normalizedQuery, this.config.faq.items, context, {
       stopwords: this.faqStopwords,
       shortAbbreviations: this.config.faq.shortAbbreviations,
@@ -420,6 +464,10 @@ export class ChatEngine {
     })
 
     if (!match || match.score < this.minFaqScore) return null
+    if (preempt && (
+      match.matchedQuestionWords < preempt.minMatchedWords ||
+      match.matchedQuestionWords / match.queryWordCount < preempt.minCoverage
+    )) return null
 
     const category = this.foldCase(match.faq.category)
     const contextualSuggestions = this.config.faq.categorySuggestions?.[category] ?? this.config.defaultSuggestions

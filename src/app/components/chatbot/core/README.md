@@ -127,6 +127,42 @@ a project where one of those languages IS primary:
   ordinary English text containing a capital I (`"IVF Treatment"` would fold
   to `"ıvf treatment"`). Only set it when your catalog/FAQ/query text is
   genuinely in that language.
+- **`config.followUp.extraPatterns`** — after naming a specific catalog item,
+  a visitor's next message often doesn't repeat its name ("what about the
+  cost?", just "cost?"). The engine recognizes that as a follow-up and
+  reuses the item already in context via a fixed, English-only pattern
+  list (`FOLLOW_UP_PATTERNS` in `aiEngine.ts`) - found missing a config hook
+  entirely (unlike `botIdentity`/`offTopic`/`frustrated`/`bareGreeting`,
+  which all already had one) via a real Turkish-primary port: every bare
+  Turkish follow-up ("maliyeti nedir", "süreç nasıl işler") silently lost
+  the item and fell back to a generic "which treatment?" prompt instead of
+  answering about the one just discussed - `detectQuestionType` correctly
+  classified the bucket, but with no item to answer about, the bucket
+  generator's null-item branch fired instead. Supply your language's own
+  follow-up phrasing here; additive to core's English list, not a
+  replacement. Reusing your own `questionTypeWords` values (flattened) as
+  the bare-word component keeps "words that trigger context carryover" from
+  drifting apart from "words that classify the bucket" once carried over.
+
+- **`config.faq.preempt`** — opt-in. By default a query that names a catalog
+  item is answered from the catalog before FAQs are consulted at all. That's
+  fine when FAQ questions rarely contain catalog names; it's wrong when they
+  routinely do. Found via a real IVF-clinic port where nearly every FAQ
+  question contains the catalog item's own name, so the clinic's real,
+  doctor-written FAQ answers were replaced by a generic catalog paragraph -
+  and a question like "does the medication have side effects?" (a risk-bucket
+  word, no item named) got a "which treatment?" prompt instead of the FAQ
+  that literally answers it. `preempt: {}` lets a *strong* FAQ match win
+  first: at least `minMatchedWords` (default 3) of the query's content words
+  appear in that FAQ's *question*, making up at least `minCoverage` (default
+  0.7) of the query's content words. A bare topic mention ("ivf") fails both
+  and still goes to the catalog; a question restating an FAQ passes. When no item
+  is named (only a bucket word like "after" or "cost" fired), an ordinary
+  FAQ match (`minScore`) is enough, since all it beats is a "which one did
+  you mean?" prompt. Unset,
+  the pipeline order is byte-for-byte unchanged. Tune the two numbers against
+  your own FAQ set - the self-consistency check "does each FAQ's own question
+  return that FAQ's answer" is the objective test.
 
 ## What's NOT generic yet
 
